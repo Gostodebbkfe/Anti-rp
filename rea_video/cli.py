@@ -217,14 +217,66 @@ def cmd_moments(args) -> int:
     return 0
 
 
+def cmd_sight(args) -> int:
+    """Find out whether the agent watches video or looks at pictures, once per agent and model."""
+    from . import sight
+
+    says = "pictures" if args.pictures else "none" if args.none else "video" if args.letters is not None else ""
+    if says:
+        try:
+            got = sight.agent_says(args.by, says, args.letters or "", args.beeps)
+        except LookupError:
+            raise SystemExit(U(f"rea-video: 先运行 rea-video sight --by {args.by} 取测试片", f"rea-video: run rea-video sight --by {args.by} first to get the test clip"))
+    else:
+        got = None if args.again else sight.agent_sight(args.by)
+    if got:
+        print(json.dumps({"by": args.by, **got}, ensure_ascii=False))
+        print({"video": U(f"按能看视频准备材料：rea-video review <输出目录> --by {args.by}", f"clips will be prepared: rea-video review <output dir> --by {args.by}"),
+               "pictures": U(f"按看图准备材料：rea-video review <输出目录> --by {args.by}", f"pictures will be prepared: rea-video review <output dir> --by {args.by}"),
+               "none": U("看不了图和视频：不要判断是实拍还是 AI，见 references/review.md", "neither pictures nor video: do not judge live action or AI, see references/review.md")}[got["sees"]])
+        return 0
+    path = sight.agent_test(args.by, Path(args.out) if args.out else sight._file().parent / "sight_test.mp4")
+    print(U(f"""你能直接打开视频文件看吗（把 mp4 交给你自己的看图 / 看视频工具，不是用 ffmpeg 抽帧）？
+- 不能，只能看图：rea-video sight --by {args.by} --pictures
+- 图也看不了：rea-video sight --by {args.by} --none
+- 能：直接看 {path}（4 秒）。{sight.QUESTION.split("只输出 JSON")[0]}
+  不要抽帧、不要用别的程序识别，看到几个写几个，这决定给你的片段放多慢。然后运行：
+  rea-video sight --by {args.by} --letters <看到的字母> --beeps <听到几声>""",
+            f"""Can you open a video file yourself (hand the mp4 to your own viewing tool, not frames cut with ffmpeg)?
+- No, pictures only: rea-video sight --by {args.by} --pictures
+- Not even pictures: rea-video sight --by {args.by} --none
+- Yes: watch {path} (4 seconds). Capital letters flash by one after another, and there may be a few short beeps. Write down every
+  letter you really saw, in order, and count the beeps (0 without sound). Do not cut frames or use another program: the answer
+  decides how slowly your clips play. Then run:
+  rea-video sight --by {args.by} --letters <letters> --beeps <count>"""))
+    return 0
+
+
 def cmd_review(args) -> int:
     """Write review_tasks.json + review_answers.json so a multimodal agent can act as the VLM."""
+    from .memory import pref
     from .review import build_tasks
+    from .sight import agent_sight
 
     out = Path(args.out_dir)
     b = read_json(out / "breakdown.json")
     set_lang(b.get("lang", "zh"))
-    tasks, answers = build_tasks(b)
+    by = args.by or pref("reviewer") or ""
+    eyes = agent_sight(by) if by else None
+    if eyes and eyes["sees"] == "none":
+        print(U("看不了图和视频，不生成看图任务：不要判断是实拍还是 AI，见 references/review.md", "no pictures or video for this agent, so no review tasks: do not judge live action or AI, see references/review.md"))
+        return 1
+    watch = None
+    if eyes and eyes["sees"] == "video":
+        from .reel import build
+
+        sp = Path(b["source"]["path"])
+        source = out / sp if not sp.is_absolute() and (out / sp).is_file() else sp
+        if source.is_file():
+            watch = {**build(source, b["shots"], out, eyes["fps"], bool(eyes["hears"])), "hears": eyes["hears"]}
+        else:
+            print(U("找不到原片，改为看图", "the source video is missing: pictures instead"))
+    tasks, answers = build_tasks(b, watch)
     from .util import dumps_rows
 
     (out / "review_tasks.json").write_text(dumps_rows(tasks), encoding="utf-8")
@@ -233,6 +285,11 @@ def cmd_review(args) -> int:
         ans_path.write_text(dumps_rows(answers), encoding="utf-8")
     high = [s for s in tasks["shots"] if s["priority"] == "high"]
     print(U(f"{len(tasks['shots'])} 个镜头待看图复核，其中 {len(high)} 个优先：", f"{len(tasks['shots'])} shots to review by eye, {len(high)} first: ") + ", ".join(f"{s['id']}({'; '.join(s['why'])})" for s in high))
+    if watch:
+        print(U(f"给你看的片段：{out / watch['whole']} 和 {len(watch['reels'])} 段逐镜片段（在 review_tasks.json 的 watch 里）", f"Clips to watch: {out / watch['whole']} and {len(watch['reels'])} reels of the shots (listed under watch in review_tasks.json)"))
+    elif eyes is None:
+        print(U("按只能看图准备的。能直接看视频的 agent 先运行一次 rea-video sight --by <你的名字/模型>，再带同样的 --by 重跑本命令",
+                "Prepared for an agent that looks at pictures. One that watches video itself: run rea-video sight --by <name/model> once, then this command again with the same --by"))
     print(U("说明和图片路径：", "Instructions and image paths: ") + str(out / 'review_tasks.json'))
     print(U("把答案填进：", "Write answers to: ") + str(ans_path))
     print(U(f"然后运行：rea-video apply-review {out} --by <你的名字>", f"Then run: rea-video apply-review {out} --by <your name>"))
@@ -604,7 +661,7 @@ def cmd_tiles(args) -> int:
 
 
 def cmd_face_clip(args) -> int:
-    from .acting import clip
+    from .acting import SLOW_FEW, clip
 
     out = Path(args.out_dir)
     if not (out / "breakdown.json").is_file():
@@ -616,10 +673,10 @@ def cmd_face_clip(args) -> int:
     if rec is None:
         raise SystemExit(U(f"rea-video: 没有镜头 {args.shot}", f"rea-video: no shot {args.shot}"))
     try:
-        path = clip(source, rec, out / "clips" / f"{rec['id']}_face.mp4")
+        path = clip(source, rec, out / "clips" / f"{rec['id']}_face{SLOW_FEW}.mp4")
     except ValueError:
         raise SystemExit(U(f"rea-video: 镜头 {args.shot} 里没有量得清的人脸", f"rea-video: no readable face in shot {args.shot}"))
-    print(json.dumps({"clip": str(path), "slowed": 2}, ensure_ascii=False))
+    print(json.dumps({"clip": str(path), "slowed": SLOW_FEW}, ensure_ascii=False))
     return 0
 
 
@@ -1263,9 +1320,20 @@ def main(argv: list[str] | None = None) -> int:
     mm.add_argument("--redo", action="store_true", help="丢掉上次的答案重新找")
     mm.set_defaults(func=cmd_moments)
 
-    rv = sub.add_parser("review", help="能看图的 agent 当 VLM：生成逐镜看图任务和答案模板")
+    sg = sub.add_parser("sight", help="弄清 agent 能直接看视频还是只能看图（每个 agent 和模型测一次），review 按结果给片段或关键帧")
+    sg.add_argument("--by", required=True, help="你的名字/模型，例如 gemini-cli/gemini-3.7-flash")
+    sg.add_argument("--pictures", action="store_true", help="只能看图")
+    sg.add_argument("--none", action="store_true", help="图和视频都看不了")
+    sg.add_argument("--letters", help="测试片里看到的字母，按顺序")
+    sg.add_argument("--beeps", type=int, default=0, help="测试片里听到几声「滴」")
+    sg.add_argument("--again", action="store_true", help="重新测")
+    sg.add_argument("-o", "--out", help="测试片存到哪")
+    sg.set_defaults(func=cmd_sight)
+
+    rv = sub.add_parser("review", help="能看图或看视频的 agent 当 VLM：生成逐镜任务和答案模板")
     rv.add_argument("out_dir", help="decompose 的输出目录")
     rv.add_argument("--force", action="store_true", help="覆盖已有的 review_answers.json")
+    rv.add_argument("--by", help="你的名字/模型，和 rea-video sight 用的一样：能看视频就给片段，只能看图就给关键帧（默认取偏好里的 reviewer）")
     rv.set_defaults(func=cmd_review)
 
     ar = sub.add_parser("apply-review", help="把 agent 看图的答案并入结论，重写 breakdown.json 和报告")

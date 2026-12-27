@@ -8,11 +8,15 @@ asked what it saw and heard. The letters it writes in the right order are the fr
 The result is kept per address and model ($REA_VIDEO_HOME/readers.json, KEEP_DAYS), so it costs one short question the
 first time. When the question cannot be put (the service is down) nothing changes and it is asked again on the next run.
 REA_VLM_PROBE=0 turns it off.
+
+An agent that looks for itself (`rea-video sight`) is asked the same way, with letters drawn for the occasion: it says what
+it can open, and one that says video shows what it got. `rea-video review --by` then hands it clips or pictures.
 """
 from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import tempfile
 import time
@@ -38,12 +42,12 @@ def enabled() -> bool:
     return os.getenv("REA_VLM_PROBE", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
-def test_clip(out: Path) -> Path:
+def test_clip(out: Path, letters: str = LETTERS) -> Path:
     """The letters and the beeps as an mp4."""
     from .media import _run_ffmpeg
 
     with tempfile.TemporaryDirectory(prefix="rea-sight-") as tmp:
-        for i, c in enumerate(LETTERS):
+        for i, c in enumerate(letters):
             im = np.full((360, 360, 3), 40, np.uint8)
             cv2.putText(im, c, (90, 270), cv2.FONT_HERSHEY_SIMPLEX, 8, (255, 255, 255), 18)
             cv2.imwrite(f"{tmp}/{i:03d}.png", im)
@@ -54,18 +58,18 @@ def test_clip(out: Path) -> Path:
             a = int((0.35 + 0.7 * k) * sr)
             x[a:a + len(tone)] = tone
         x.tofile(f"{tmp}/s.f32")
-        _run_ffmpeg(["ffmpeg", "-v", "error", "-nostdin", "-y", "-framerate", str(len(LETTERS) / SECONDS), "-i", f"{tmp}/%03d.png",
+        _run_ffmpeg(["ffmpeg", "-v", "error", "-nostdin", "-y", "-framerate", str(len(letters) / SECONDS), "-i", f"{tmp}/%03d.png",
                      "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", f"{tmp}/s.f32", "-r", "30", "-c:v", "libx264",
                      "-pix_fmt", "yuv420p", "-c:a", "aac", str(out)], "sight test clip")
     return out
 
 
-def score(answer: dict) -> dict:
+def score(answer: dict, letters: str = LETTERS) -> dict:
     """{"fps": frames a second it received, "hears": bool}. Letters out of order are guesses and do not count."""
     said = re.sub(r"[^A-Z]", "", str(answer.get("letters") or "").upper())
     at = right = 0
     for c in said:
-        k = LETTERS.find(c, at)
+        k = letters.find(c, at)
         if k >= 0:
             right, at = right + 1, k + 1
     if len(said) > 2 * right:
@@ -86,6 +90,47 @@ def _kept() -> dict:
         return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def _keep(name: str, row: dict) -> None:
+    path = _file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_file = path.with_name(f"{path.name}.{os.getpid()}.part")
+    tmp_file.write_text(json.dumps({**_kept(), name: {**row, "at": int(time.time())}}, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp_file.replace(path)
+
+
+def agent_sight(by: str) -> dict | None:
+    """What the agent of this name can look at, {"sees": "video|pictures|none", "fps", "hears"}, or None when not known."""
+    got = _kept().get(f"agent: {by}")
+    if not isinstance(got, dict) or "sees" not in got or time.time() - float(got.get("at") or 0) > KEEP_DAYS * 86400:
+        return None
+    return {k: got.get(k) for k in ("sees", "fps", "hears")}
+
+
+def agent_test(by: str, out: Path) -> Path:
+    """The test clip for this agent, its letters kept until the answer comes."""
+    letters: list[str] = []
+    while len(letters) < len(LETTERS):
+        c = random.choice("ABCDEFGHJKLMNPRSTUVWXYZ")
+        if c not in letters[-3:]:
+            letters.append(c)
+    _keep(f"test: {by}", {"letters": "".join(letters)})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    return test_clip(out, "".join(letters))
+
+
+def agent_says(by: str, sees: str, letters: str = "", beeps: int = 0) -> dict:
+    """Keep what the agent said it can open, or what the test showed when it says video. Raises LookupError without a test."""
+    row = {"sees": sees, "fps": 0.0, "hears": False}
+    if sees == "video":
+        shown = (_kept().get(f"test: {by}") or {}).get("letters")
+        if not shown:
+            raise LookupError(by)
+        got = score({"letters": letters, "beeps": beeps}, shown)
+        row = {"sees": "video" if got["fps"] >= SEES_MOTION else "pictures", **got}
+    _keep(f"agent: {by}", row)
+    return row
 
 
 def measure(name: str, ask) -> dict | None:
@@ -111,11 +156,7 @@ def measure(name: str, ask) -> dict | None:
         return None
     LOG.info("%s receives %.1f frames a second of a clip, %s", name, sight["fps"], "with sound" if sight["hears"] else "no sound")
     try:
-        path = _file()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_file = path.with_name(f"{path.name}.{os.getpid()}.part")
-        tmp_file.write_text(json.dumps({**_kept(), name: {**sight, "at": int(time.time())}}, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp_file.replace(path)
+        _keep(name, sight)
     except OSError as exc:
         LOG.debug("sight not kept: %s", exc)
     return sight

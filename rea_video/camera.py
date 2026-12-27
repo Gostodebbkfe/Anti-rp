@@ -91,13 +91,13 @@ def fixed_path(shot: dict) -> dict | None:
                           "speed": "", "from": "", "to": ""}], "one_take": True, "path_en": "Static camera, no movement.", "by": "measured"}
 
 
-def _clean(raw: dict, start: float) -> dict | None:
+def _clean(raw: dict, start: float, slow: float = SLOW) -> dict | None:
     segments = []
     for item in raw.get("segments") or []:
         if not isinstance(item, dict):
             continue
         try:
-            a, b = float(item.get("start")) / SLOW, float(item.get("end")) / SLOW
+            a, b = float(item.get("start")) / slow, float(item.get("end")) / slow
         except (TypeError, ValueError):
             continue
         segments.append({"start": round(start + a, 2), "end": round(start + b, 2),
