@@ -32,7 +32,7 @@ from .camera_track import facts as camera_facts
 from .classify import LABEL_ZH
 from .i18n import T, join, lang, model_name, semi, shot_ids, using
 from .plan import camera_move_words, framing_words, hailuo_bracket, shot_prompts, with_acting
-from .util import read_json
+from .util import KANA_LETTERS, read_json
 
 REF_CLIP_S = 15.0  # one reference video: Seedance / Kling take clips up to about 15 s each
 SHORT_UNIT_S = 3.0  # a call this short on its own is unstable and wasteful
@@ -396,7 +396,7 @@ def _motion_text(r: dict, en: bool = False) -> str:
 
 
 def _line_lang(text: str, default_code: str = "") -> str:
-    if re.search(r"[\u3040-\u30ff]", text):
+    if re.search(rf"[{KANA_LETTERS}]", text):
         return "Japanese"
     if re.search(r"[\uac00-\ud7af]", text):
         return "Korean"

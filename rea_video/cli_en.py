@@ -71,7 +71,7 @@ HELP = {
     "capsule-draft.write_capsule": "write it to capsules/ in capsule-cinema",
     "capsule-draft.keep_source_text": "keep the source's spoken lines, on-screen text and shot descriptions (only for videos you have the rights to)",
     "capsule-draft.python": "capsule-cinema Python; same default as remake-run",
-    "assemble": "through Capsule Cinema: put remade shots back on the original timeline and output a comparison video",
+    "assemble": "put remade shots back on the original timeline locally and output a comparison video (--retime warp needs Capsule Cinema)",
     "assemble.results": "results.json from remake-run (or your own file in the same format)",
     "assemble.retime": "timing: smooth evenly resamples with frame blending (default) / warp lines up motion peaks with the original",
     "assemble.capsule_root": _CAPSULE_ROOT,

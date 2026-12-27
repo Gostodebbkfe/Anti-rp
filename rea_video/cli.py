@@ -1160,7 +1160,7 @@ def main(argv: list[str] | None = None) -> int:
     cd.add_argument("--keep-source-text", action="store_true", help="保留原片台词、画面文字和镜头描述（只用于你有权使用的视频）")
     cd.set_defaults(func=cmd_capsule_draft)
 
-    a = sub.add_parser("assemble", help="交给 Capsule Cinema：把复刻结果按原时间线拼回，并输出对比视频")
+    a = sub.add_parser("assemble", help="在本地把复刻结果按原时间线拼回，并输出对比视频（--retime warp 需要 Capsule Cinema）")
     a.add_argument("breakdown")
     a.add_argument("results", help="remake-run 输出的 results.json（或自己写的同格式文件）")
     a.add_argument("-o", "--out")
