@@ -379,7 +379,7 @@ def _part_frame_times(unit: dict, part: int) -> tuple[tuple[str, float], tuple[s
 def ref_clips(b: dict, bdir: Path, unit: dict) -> dict[tuple[int, str], str]:
     """What one unit takes from the source, subtitles and laid-on text erased, written once into remake/refs/:
     reference clips ({(part, "@视频1"): path}), per-shot keyframes ({(1, "@图片3"): path}) and the first / last frame of
-    a frames unit, per call ({(part, "first"): path, (part, "last"): path}). Automatic keyframes also include the source digest."""
+    a frames unit, per call ({(part, "first"): path, (part, "last"): path}). Files are named by span and source digest, so a re-plan never reuses a stale one."""
     from ..drive import clean_clip, clean_frame, control_clip
     from ..generation import load_intent, part_frame_name, redrawn_frame, resolve_redrawn_frame, unit_frame_aliases, wants_last_frame
 
@@ -402,7 +402,7 @@ def ref_clips(b: dict, bdir: Path, unit: dict) -> dict[tuple[int, str], str]:
             a, z = r["ranges"][0][0], r["ranges"][-1][1]
             vkind = r.get("video_kind") or "source"
             prefix = "v" if vkind == "source" else f"{vkind}_v"
-            f = d / f"{unit['id']}_p{r.get('part', 1)}_{prefix}{r['tag'][3:]}_{a:.1f}-{z:.1f}.mp4"
+            f = d / f"{unit['id']}_p{r.get('part', 1)}_{prefix}{r['tag'][3:]}_{a:.1f}-{z:.1f}{suffix}.mp4"
             if not f.is_file():
                 if vkind in ("depth", "edge"):
                     control_clip(b, r["ranges"], f, kind=vkind)
@@ -424,7 +424,7 @@ def ref_clips(b: dict, bdir: Path, unit: dict) -> dict[tuple[int, str], str]:
                         continue
                 name = part_frame_name(unit, part, key)
                 rd = first_rd if key == "first" else last_rd
-                f = rd or d / f"{name}_{t:.2f}.jpg"
+                f = rd or d / f"{name}_{t:.2f}{suffix}.jpg"
                 if not f.is_file():
                     clean_frame(b, t, f)
                 out[(part, key)] = str(f.resolve())
