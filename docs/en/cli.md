@@ -41,6 +41,8 @@ rea-video decompose ref.mp4 -o out/ref
 export GEMINI_API_KEY=...
 rea-video decompose ref.mp4 -o out/ref --vlm
 #    For another multimodal model: export REA_VLM_BASE_URL=https://.../v1 REA_VLM_API_KEY=... REA_VLM_MODEL=gpt-4o
+#    The first use of a model sends a 4-second test clip to see how fast a motion it can follow and whether it hears sound,
+#    which decides between clips and key frames and sets the frame rate; REA_VLM_PROBE=0 turns this off
 #    Settings can also live in a file: rea-video --env-file <path> decompose ref.mp4 -o out/ref --vlm
 #    If every VLM call fails the run continues; the report and the "VLM:" line in `rea-video summary` say that all calls failed and the result is the same as no VLM
 
@@ -114,7 +116,7 @@ See [capsule-cinema.md](capsule-cinema.md).
 | `videomd OUT_DIR --check` | Validates a directory against the video package spec and lists each problem |
 | `pdf OUT_DIR` | Prints report.html to report.pdf with the local Chrome / Chromium / Edge (`REA_CHROME` sets the path). Folded body text is expanded; reference data such as timelines and per-shot evidence stays folded |
 | `tiles VIDEO --start --end --every [--grid]` | Builds a frame grid over a time range for close review. `--grid` draws a line every 0.1 in whole-frame coordinates, for placing the red circle on special moments |
-| `face-clip OUT --shot N` | Cuts the face out of one shot and slows it down 2x, for an agent that can watch video to read the expression |
+| `face-clip OUT --shot N` | Cuts the face out of one shot and slows it down 6x, for an agent that can watch video to read the expression |
 | `frames OUT_DIR [--every 0.25] [--points 4000] [--all]` | Splits code-rendered shots into scenes (a new scene starts when the drawn elements change position or shape as a whole) and writes `frames/`: full-size first, middle and last frames per scene, `scene_XX_layer.png` (a cutout of the drawn layer with background and text removed), `points/scene_XX.json` (sample points of that layer) and `scenes.json` (base color, background glow, foreground colors, blob count, extent, centroid path over time). Works on dark and light backgrounds. decompose runs it automatically on code-rendered shots |
 | `compare REF REMAKE [--scenes frames/scenes.json] [-o DIR]` | Compares the drawn layer of a remake and its source frame by frame: position, shape overlap and amount. Each side extracts foreground against its own base color, so a changed background can still be compared. Reports what to change (shift earlier or later, left or right, spread, amount, foreground and base color differences) for the whole clip, each scene and the worst frames. `-o` writes `compare.json` and a side-by-side of the worst moments, `compare_worst.jpg` |
 | `drive OUT_DIR [--shots 3-7] [--depth] [--no-clean] [--prefer 10] [--max 15]` | Builds driving videos for dance and action shots: erases post-production subtitles and stickers, cuts at pauses near beats, and writes `drive/seg_XX.mp4` (silent), `seg_XX_first.jpg` (align the character image's framing and direction to it), `seg_XX_music.wav`, `segments.jpg` and a `README.md` with prompts for each route. By default it uses the plan's motion-driven units (shots marked with `performance.move` during review). `--depth` also writes depth videos (needs transformers + torch) |

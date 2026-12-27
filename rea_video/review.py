@@ -60,6 +60,7 @@ AI 生成 / 3D / 实拍镜头再填 replication：image_prompt（复刻首帧的
 video_prompt（复刻该镜头的<PROMPT_LANG>视频提示词：先看 sheet 关键帧首尾变化，再参考每镜实测 `motion` 字段里的 `camera_traj`、`net_zoom_pct` 与 `motion_regime`（camera_traj 只是线索：人物前后移动、手持晃动和漏检的切镜都会让它误报，和画面对不上时以画面为准），写清景别、机位角度、主体位置、动作过程、环境次级物理动态、结束状态与运镜方向幅度；推和拉不要写反；当 `motion_regime=anchored_pose` 时说明主体核心姿态与朝向保持锚定，动态来自 3D 视差运镜及风吹发丝衣摆/粒子流体/光影微动，足量写出真实次级物理张力但严禁凭空脑补转身、迈步或抬手等未发生的大幅肢体动作；当 `motion_regime=articulated_action` 时如实写清起止帧间的姿态变化轨迹与结束落幅；面部表情保持克制自然，只写想要的内容，不写否定句）、video_prompt_en（英文版）、
 motion_prompt（首帧/首尾帧模式下的纯动态提示词：只写实测与可见的运动过程、次级物理动态、结束状态和运镜方向幅度，不重复描述首帧图里已有的外貌、场景和光线）、motion_prompt_en（英文纯动态版）。
 这些提示词会被合并进「生成单元」的多镜头提示词，所以每镜只写这一镜的内容，统一的风格和场景描述写在 description 里即可。
+{performance.WHO_ACTS}镜头里有 lines（语音识别分出的说话人和台词）时拿它对照。
 
 实拍/写实镜头再填 aspects（怎么拍、怎么打光；纯图形/界面画面不填），像素测不出的部分靠你看：
 {ASPECT_GUIDE}
@@ -145,6 +146,14 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
         if not said[rec["index"]]:  # no burned-in subtitles here: what the recognizer heard, when it ran
             said[rec["index"]] = " ".join(ln["text"] for ln in (breakdown.get("speech") or {}).get("lines") or []
                                           if rec["start"] <= (ln["start"] + ln["end"]) / 2 < rec["end"])[:160]
+    # who says each line, when the recognizer told two or more voices apart: a line said to the person in frame
+    # means someone else is there, which decides who does each act in the description
+    heard = [ln for ln in (breakdown.get("speech") or {}).get("lines") or [] if ln.get("text")]
+    voices = {ln.get("speaker") for ln in heard if ln.get("speaker")}
+    by: dict[int, list[str]] = {}
+    for rec in breakdown["shots"] if len(voices) >= 2 else []:
+        by[rec["index"]] = [f"{ln.get('speaker') or '?'}: {ln['text']}" for ln in heard
+                            if rec["start"] <= (ln["start"] + ln["end"]) / 2 < rec["end"]][:12]
     for rec in breakdown["shots"]:
         # only the deterministic layer is shown: the agent should judge independently of any VLM answer
         ranked = sorted(rec["deterministic"]["probs"].items(), key=lambda kv: -kv[1])
@@ -177,6 +186,7 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
             # the sheet already holds the key frames; separate first / last frames would triple the image tokens
             **({"keyframes": [[k["t"], k.get("role", "")] for k in rec["keyframes"]]} if rec.get("keyframes") else {}),
             **({"said": said[rec["index"]]} if said.get(rec["index"]) else {}),
+            **({"lines": by[rec["index"]]} if by.get(rec["index"]) else {}),
             "images": {"sheet": rec["assets"]["sheet"], **({"strip": rec["assets"]["strip"]} if rec["assets"].get("strip") else {}),
                        **({"face": rec["assets"]["face"]} if face and rec["assets"].get("face") else {})},
             **({"face_facts": acting.facts(rec) or T("没有明显变化", "no clear change")} if face else {}),

@@ -48,7 +48,7 @@ Lighting ratio, softness, color temperature and color are measured from pixels. 
 Only movement is measured: a raised brow can be surprise or a question, so the emotion takes someone who looks at the picture. Each reader gets what it can take in and answers in the same form:
 
 - Pictures only: close-ups of the moments the face differed most, when the face is small in the key frames.
-- Video: also the face cut out of the shot and slowed down 2x (`rea-video face-clip <output dir> --shot <number>`).
+- Video: the face cut out of the shot and slowed down, 2x at a high frame rate for models that accept one, 6x for the rest. An agent gets the clip with `rea-video face-clip <output dir> --shot <number>`.
 - Neither: the report lists the measured movement and names no emotion.
 
 Only real or realistic human faces are measured, not animals, plush toys or 2D animation. Faces under 90 pixels wide, turned more than 35 degrees away, or in video under 20 frames a second are skipped. Mouth shapes made by talking don't count as expression. The first run downloads a model of about 3.8 MB.

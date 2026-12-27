@@ -76,7 +76,8 @@ _FINALIZE_ONLY = {"classify.py", "report.py", "plan.py", "production.py", "gener
 _DECODE_FP: str | None = None
 
 
-KEY_SHEET_MAX = 8  # key frames on one shot's contact sheet
+KEY_SHEET_MAX = 12  # key frames on one shot's contact sheet: all the tool picks (survey.KEY_MAX), or the one with the action may be the one left out
+SHEET_ROW = 8      # more than this go in two rows
 
 
 def whole_sheets(shot_records: list[dict], out: Path, limit: int = WHOLE_MAX_SHEETS) -> list[dict]:
@@ -87,6 +88,14 @@ def whole_sheets(shot_records: list[dict], out: Path, limit: int = WHOLE_MAX_SHE
         return have
     step = len(have) / limit
     return [have[int(i * step)] for i in range(limit)]
+
+
+def _reader(out: Path):
+    """The configured shot reader, once it is known what it receives of a clip."""
+    client = make_client(vlm_cache(out))
+    if hasattr(client, "look"):
+        client.look()
+    return client
 
 
 def whole_readers(client, cache_dir: Path | None = None) -> list:
@@ -297,7 +306,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
     timeline = load_timeline(out, video, info) if survey else None
     vlm_client = None  # one client for the survey and the shot pass: a model found down stays skipped
     if (timeline is None or "keyframes" not in timeline) and use_vlm and survey:
-        vlm_client = make_client(vlm_cache(out))
+        vlm_client = _reader(out)
         if vlm_client is not None:
             progress(out, "survey")
             try:
@@ -313,7 +322,8 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
         from .vlm import make_video_reader
 
         cuts = timeline["cuts"]
-        watcher = make_video_reader(vlm_cache(out)) if use_vlm else None
+        vlm_client = vlm_client or (_reader(out) if use_vlm else None)
+        watcher = make_video_reader(vlm_cache(out), vlm_client) if use_vlm else None
         if watcher is not None:
             from . import camera
 
@@ -435,7 +445,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
         # key frames: the survey's (the AI's picks and names) when it ran, else the tool's: start, stop, turn, extreme
         kf = kf_by_shot[s.index]
         sheet_frames, sheet_times = sheets.get(s.index) or (smp.frames, smp.frame_times)
-        shot_sheet(sheet_frames, sheet_times, out / "shots" / f"{sid}.jpg", n=len(sheet_frames) if sheet_frames is not smp.frames else 4)
+        shot_sheet(sheet_frames, sheet_times, out / "shots" / f"{sid}.jpg", n=len(sheet_frames) if sheet_frames is not smp.frames else 4, row=SHEET_ROW)
         motion = None
         if top(probs)[0] in ("code_render", "screen_capture") or facts.get("graphic_score", 0.0) >= 0.5:
             # rendered picture: element-level motion timeline, key-frame strip and hex palette for a code remake
@@ -496,7 +506,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
     vlm_info = {"used": False, "requested": use_vlm, "status": "off"}
     whole = None
     if use_vlm:
-        vlm_client = vlm_client or make_client(vlm_cache(out))
+        vlm_client = vlm_client or _reader(out)
         if vlm_client is None:
             LOG.warning("--vlm requested but no VLM config found (GEMINI_API_KEY / REA_VLM_*); continuing without it")
             vlm_info = {"used": False, "requested": True, "status": "not_configured", "error": "no_config"}
@@ -566,7 +576,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
 
             # The camera's path stays a read of its own: asked inside the shot read it came back with about half
             # the detail (fewer moves, rolls missed).
-            watcher = make_video_reader(vlm_cache(out))
+            watcher = make_video_reader(vlm_cache(out), client)
 
             # The shots, the whole video and the camera paths are read independently of one another: all in one
             # pool, the long whole-video read first, so none waits for another pass to end.

@@ -81,7 +81,7 @@ HELP = {
     "tiles.focus": "zoom into part of the frame at --cell width: x0,y0,x1,y1 (0-1, full-frame coordinates); with --grid, the grid uses this region's coordinates",
     "tiles.grid": "draw a 0.1-step grid on each tile (full-frame coordinates, top-left is 0,0) for locating things",
 
-    "face-clip": "cut the face out of one shot and slow it down 2x, for an agent that can watch video to read the expression",
+    "face-clip": "cut the face out of one shot and slow it down 6x, for an agent that can watch video to read the expression",
     "face-clip.out_dir": "decompose output directory",
     "face-clip.shot": "shot id or number",
 

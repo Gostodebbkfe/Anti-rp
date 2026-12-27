@@ -1184,7 +1184,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("-o", "--out", default="out/tiles.jpg")
     t.set_defaults(func=cmd_tiles)
 
-    fc = sub.add_parser("face-clip", help="把一个镜头里的人脸裁出来、放慢 2 倍，给能看视频的 agent 看表情")
+    fc = sub.add_parser("face-clip", help="把一个镜头里的人脸裁出来、放慢 6 倍，给能看视频的 agent 看表情")
     fc.add_argument("out_dir", help="decompose 的输出目录")
     fc.add_argument("--shot", required=True, help="镜头 id 或编号")
     fc.set_defaults(func=cmd_face_clip)

@@ -5,7 +5,7 @@ it takes a reader. Readers differ in what they can take in, and all are asked th
 form; only the material changes:
 
 * sees pictures: close-ups of the moments the face differed most;
-* watches video: the same, and the face cut out of the shot and slowed down;
+* watches video: the face cut out of the shot and slowed down, more so for a reader that takes few frames a second;
 * neither: no question is asked, and the report gives the measured movement without an emotion.
 
 Close-ups are only made where the face is small on the shot's contact sheet. Where it is already large there they add
@@ -67,6 +67,7 @@ SHEET_CELL = 240     # pixels across one picture of the contact sheet (visual.sh
 LARGE_ON_SHEET = 80  # a face this wide there can be read without close-ups
 MAX_ASKED = 16       # shots asked about in one video, the longest faces first
 SLOW = 2             # a brief change is easy to miss at normal speed
+SLOW_FEW = 6         # for a reader that looks at about one frame a second and cannot be asked for more
 
 
 def main_face(rec: dict) -> dict | None:
@@ -104,7 +105,12 @@ def facts(rec: dict) -> str:
     return line(f, rec["start"]) if f and is_person(rec) else ""
 
 
-def clip(video: Path, rec: dict, out: Path) -> Path:
+def slow_for(reader) -> int:
+    """How far to slow the face down for this reader."""
+    return SLOW if getattr(reader, "takes_rate", False) else SLOW_FEW
+
+
+def clip(video: Path, rec: dict, out: Path, slow: int = SLOW_FEW) -> Path:
     """The main face cut out of the shot, slowed down, for a reader that watches video."""
     f = main_face(rec)
     if f is None:
@@ -112,10 +118,12 @@ def clip(video: Path, rec: dict, out: Path) -> Path:
     if not out.is_file():
         out.parent.mkdir(parents=True, exist_ok=True)
         x, y, w, h = f["box"]
+        part = out.with_name(f"{out.stem}.part.mp4")  # a clip cut short by an error is not taken for a finished one next time
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{rec['start']:.3f}", "-t", f"{min(rec['end'] - rec['start'], 12.0):.3f}",
                         "-i", str(video), "-an", "-vf",
-                        f"crop=trunc(iw*{w}/2)*2:trunc(ih*{h}/2)*2:trunc(iw*{x}):trunc(ih*{y}),setpts={SLOW}*PTS,scale=-2:'min(480,2*ih)'",
-                        "-c:v", "libx264", "-crf", "20", "-preset", "fast", "-pix_fmt", "yuv420p", str(out)], check=True, capture_output=True)
+                        f"crop=trunc(iw*{w}/2)*2:trunc(ih*{h}/2)*2:trunc(iw*{x}):trunc(ih*{y}),setpts={slow}*PTS,scale=-2:'min(480,2*ih)'",
+                        "-c:v", "libx264", "-crf", "20", "-preset", "fast", "-pix_fmt", "yuv420p", str(part)], check=True, capture_output=True)
+        part.replace(out)
     return out
 
 
@@ -127,19 +135,19 @@ ASK = """看这个镜头里的一张脸，读它表现出来的情绪。{materia
 arc 只在表情中途有变化时写，没变化写 []。"""
 PICTURES = "图是这张脸的特写，挑的是差别最大的几个瞬间，左上角是镜头里的第几秒。"
 FILM = "视频是把这张脸裁出来、放慢 {slow} 倍的片段，片段里的秒数除以 {slow} 才是镜头里的秒数。"
-FULL = "图是这个镜头的几张关键帧，按时间从左到右。"
+FULL = "图是这个镜头的几张关键帧，按时间从左到右、从上到下。"
 
 
-def material(rec: dict, media: str, video: Path, out: Path) -> tuple[list[tuple[Path, str]], str]:
+def material(rec: dict, media: str, video: Path, out: Path, slow: int = SLOW_FEW) -> tuple[list[tuple[Path, str]], str]:
     """What this reader is handed, and the words that introduce it."""
     files, words = [], []
     if media in ("both", "video"):
         try:
-            files.append((clip(video, rec, out / "clips" / f"{rec['id']}_face.mp4"), "video/mp4"))
-            words.append(FILM.format(slow=SLOW))
+            files.append((clip(video, rec, out / "clips" / f"{rec['id']}_face{slow}.mp4", slow), "video/mp4"))
+            words.append(FILM.format(slow=slow))
         except (OSError, subprocess.SubprocessError) as exc:
             LOG.warning("%s: no face clip (%s)", rec["id"], str(exc)[:120])
-    if media in ("both", "frames") or not files:
+    if media == "frames" or not files:  # the pictures add nothing to the clip
         close = rec["assets"].get("face")
         files.append((out / (close or rec["assets"]["sheet"]), "image/jpeg"))
         words.append(PICTURES if close else FULL)
@@ -155,7 +163,7 @@ def tasks(reader, video: Path, shots: list[dict], out: Path, note: str = ""):
 
     def one(rec: dict) -> None:
         try:
-            files, words = material(rec, reader.media, video, out)
+            files, words = material(rec, reader.media, video, out, slow_for(reader))
             text = ASK.format(material=words, facts=facts(rec) or "没有明显变化") + note
             try:
                 raw = reader.ask_json(text, files)
@@ -178,7 +186,7 @@ def tasks(reader, video: Path, shots: list[dict], out: Path, note: str = ""):
 
 REVIEW_GUIDE = """有 face_facts 的镜头里有人脸，填 performance 时：
 - 能看图：images.face 是这张脸差别最大的几个瞬间的特写（没有这张图说明脸在 sheet 里已经够大），连同 sheet 一起看。
-- 还能直接看视频：再运行 face_clip_cmd（把 {id} 换成镜头 id），得到这张脸裁出来放慢 2 倍的片段，一闪而过的表情在这里看。
+- 还能直接看视频：再运行 face_clip_cmd（把 {id} 换成镜头 id），得到这张脸裁出来放慢 6 倍的片段，一闪而过的表情在这里看。
 - 图和视频都看不了：performance 留空，报告会直接用实测的表情动作，不写情绪。
 三种情况填的是同一组字段。face_facts 是量出来的眼、眉、嘴、头的动作和时间，arc 的时间照它写；和画面对不上以画面为准。它只说动作，不说情绪。
 另外填 sure（high|mid|low，对情绪有几分把握）和 maybe（拿不准时第二可能的情绪）。只写脸上表现出来的，不猜心里真实想法。"""
