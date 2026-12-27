@@ -603,6 +603,26 @@ def cmd_tiles(args) -> int:
     return 0
 
 
+def cmd_face_clip(args) -> int:
+    from .acting import clip
+
+    out = Path(args.out_dir)
+    if not (out / "breakdown.json").is_file():
+        raise SystemExit(U(f"rea-video: {out} 下没有 breakdown.json，先运行 decompose", f"rea-video: no breakdown.json in {out}, run decompose first"))
+    b = read_json(out / "breakdown.json")
+    sp = Path(b["source"]["path"])
+    source = out / sp if not sp.is_absolute() and (out / sp).is_file() else sp
+    rec = next((r for r in b["shots"] if args.shot in (r["id"], str(r["index"]))), None)
+    if rec is None:
+        raise SystemExit(U(f"rea-video: 没有镜头 {args.shot}", f"rea-video: no shot {args.shot}"))
+    try:
+        path = clip(source, rec, out / "clips" / f"{rec['id']}_face.mp4")
+    except ValueError:
+        raise SystemExit(U(f"rea-video: 镜头 {args.shot} 里没有量得清的人脸", f"rea-video: no readable face in shot {args.shot}"))
+    print(json.dumps({"clip": str(path), "slowed": 2}, ensure_ascii=False))
+    return 0
+
+
 def cmd_frames(args) -> int:
     from .layers import scene_frames
 
@@ -1163,6 +1183,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--grid", action="store_true", help="每格画 0.1 一条的网格（整幅画面坐标，左上角 0,0），定位用")
     t.add_argument("-o", "--out", default="out/tiles.jpg")
     t.set_defaults(func=cmd_tiles)
+
+    fc = sub.add_parser("face-clip", help="把一个镜头里的人脸裁出来、放慢 2 倍，给能看视频的 agent 看表情")
+    fc.add_argument("out_dir", help="decompose 的输出目录")
+    fc.add_argument("--shot", required=True, help="镜头 id 或编号")
+    fc.set_defaults(func=cmd_face_clip)
 
     fr = sub.add_parser("frames", help="代码渲染镜头按场景切分，取原尺寸帧、画上去的那一层（抠图 + 采样点）和底色 / 背景光 / 前景颜色（decompose 会自动跑）")
     fr.add_argument("out_dir", help="decompose 的输出目录")

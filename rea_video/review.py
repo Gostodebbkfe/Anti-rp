@@ -14,7 +14,7 @@ from .i18n import T
 from .camera_track import facts as camera_facts
 from .classify import LABEL_ZH, LABELS, top
 from .util import as_rows
-from . import aspects, narrative, performance
+from . import acting, aspects, narrative, performance
 from .narrative import ROLE_GUIDE
 from .vlm import SHOT_PROMPT, shot_hints
 
@@ -149,6 +149,7 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
         # only the deterministic layer is shown: the agent should judge independently of any VLM answer
         ranked = sorted(rec["deterministic"]["probs"].items(), key=lambda kv: -kv[1])
         alt = ranked[1:2]
+        face = acting.main_face(rec) if acting.is_person(rec) else None
         prio, why = _priority(rec, ctx)
         dl, dp = top(rec["deterministic"]["probs"])
         past = hint_for(dl, pats)
@@ -176,7 +177,9 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
             # the sheet already holds the key frames; separate first / last frames would triple the image tokens
             **({"keyframes": [[k["t"], k.get("role", "")] for k in rec["keyframes"]]} if rec.get("keyframes") else {}),
             **({"said": said[rec["index"]]} if said.get(rec["index"]) else {}),
-            "images": {"sheet": rec["assets"]["sheet"], **({"strip": rec["assets"]["strip"]} if rec["assets"].get("strip") else {})},
+            "images": {"sheet": rec["assets"]["sheet"], **({"strip": rec["assets"]["strip"]} if rec["assets"].get("strip") else {}),
+                       **({"face": rec["assets"]["face"]} if face and rec["assets"].get("face") else {})},
+            **({"face_facts": acting.facts(rec) or T("没有明显变化", "no clear change")} if face else {}),
             "_shoot_like": shoot_like,
             "_acting": any(l in performance.ACTING_LABELS for l, _ in ranked[:2]),
         })
@@ -194,7 +197,7 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
         pk_answers = {"stickers": [{"id": st["id"], "is_overlay": None, "what": ""} for st in sts],
                       "text": [{"id": c["id"], "kind": ""} for c in txt[:80]], "missed": []}
     shoot = {s["id"]: s.pop("_shoot_like") for s in shots}
-    acting = {s["id"]: s.pop("_acting") for s in shots}
+    acts = {s["id"]: s.pop("_acting") for s in shots}
     # whole-video evidence (frame rate, transcode) repeats on most shots: state it once at the top
     from collections import Counter
 
@@ -212,6 +215,7 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
              "zoom_cmd_cwd": "package root",
              "zoom_cmd": _tiles_cmd(".", 0, 0, 0.2, "check_ID.jpg")
              .replace("--start 0.00 --end 0.00", "--start {start} --end {end}").replace("check_ID.jpg", "check_{id}.jpg"),
+             **({"face_guide": acting.REVIEW_GUIDE, "face_clip_cmd": "rea-video face-clip . --shot {id}"} if any(s.get("face_facts") for s in shots) else {}),
              "shot_aspects_template": aspects.review_template(),
              "video_context": {k: ctx.get(k) for k in ("transcoded", "platform", "native30", "film_hint_share") if k in ctx},
              "aigc": (breakdown.get("provenance") or {}).get("aigc"),
@@ -227,7 +231,7 @@ def build_tasks(breakdown: dict) -> tuple[dict, dict]:
                                      "same_clip_as": None,
                                      "replication": {"image_prompt": "", "video_prompt": "", "video_prompt_en": "", "motion_prompt": "", "motion_prompt_en": ""},
                                      **({"aspects": aspects.review_template()} if shoot[s["id"]] else {}),
-                                     **({"performance": dict(PERF_TEMPLATE)} if acting[s["id"]] else {})} for s in shots],
+                                     **({"performance": {**PERF_TEMPLATE, **({"sure": "", "maybe": ""} if s.get("face_facts") else {})}} if acts[s["id"]] else {})} for s in shots],
                "aspects": aspects.review_template(video=True),
                "story": {"summary": "", "hook": "", "highlights": [""]},
                "cast": {"style": "", "characters": [{"id": "A", "name": "", "kind": "", "look": "", "role": "", "voice": "", "shots": []}],

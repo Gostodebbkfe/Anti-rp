@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import SCHEMA, __version__
+from . import SCHEMA, __version__, acting, face_track
 from .assets import detect_embedded, material_summary
 from .audio import analyze_audio, merge_audio_with_vlm, speaks_in
 from .sound_source import MUSIC_ZH, classify_sound_sources, per_clip_audio
@@ -354,7 +354,8 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
         sid = f"shot_{s.index:03d}"
         still_jobs.append((s.start + min(0.05, s.duration / 4), out / "shots" / f"{sid}_first.jpg"))
         still_jobs.append((max(s.start, s.end - min(0.08, s.duration / 4)), out / "shots" / f"{sid}_last.jpg"))
-    decode_pool = ThreadPoolExecutor(max_workers=3)
+    decode_pool = ThreadPoolExecutor(max_workers=4)
+    faces_job = decode_pool.submit(face_track.measure, str(video), info, shots)
     samples_job = decode_pool.submit(collect_all_samples, str(video), info, shots)
     sheets_job = decode_pool.submit(key_sheets, video, info, kf_by_shot)
     if track.n < STILLS_BATCH_EVERY * len(shots):  # dense cuts: one decode beats a seek per still
@@ -476,6 +477,11 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
         still_pool.shutdown()
     else:
         stills_job.result()
+    try:  # an extra: the breakdown goes on without it
+        for rec, s in zip(shot_records, shots):
+            acting.attach(rec, faces_job.result().get(s.index, []), face_track.look_width(info), out)
+    except Exception as exc:  # noqa: BLE001
+        LOG.warning("facial movement measure failed: %s", str(exc)[:160])
     decode_pool.shutdown()
 
     # compute whole-video transcode context before selecting VLM units and formatting hints
@@ -585,6 +591,10 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
             if watcher is not None:
                 camera_tasks, camera_summary = camera.path_tasks(watcher, video, shot_records, out)
                 reads += camera_tasks
+            # a read of its own as well: the shot read decides how the picture was made and keeps its own question
+            face_reader = client if client.media in ("both", "video") or watcher is None else watcher
+            face_tasks, face_summary = acting.tasks(face_reader, video, shot_records, out, prompt_lang_note())
+            reads += face_tasks
             done, done_lock = [0], threading.Lock()
             progress(out, "look", 0, len(reads))
 
@@ -606,6 +616,8 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
                     vlm_info["errors"].append(f"whole: {str(exc)[:160]}")
             if camera_summary is not None:
                 vlm_info["camera"] = {**camera_summary(), "cut_check": cut_check}
+            if face_tasks:
+                vlm_info["faces"] = face_summary()
             asked = [r for u in units for r in u]
             ok_shots = sum(1 for r in asked if r.get("vlm"))
             vlm_info.update(ok_shots=ok_shots, asked_shots=len(asked), total_shots=len(shot_records), calls=len(units), whole_ok=whole is not None)

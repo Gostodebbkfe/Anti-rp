@@ -94,6 +94,11 @@ def clean(v) -> dict | None:
            "voice": _txt(v.get("voice"), 100), "key": v.get("key") is True or str(v.get("key")).lower() == "true",
            **_move(v),
            "en": _txt(v.get("en"), 240) if _txt(v.get("en"), 240).isascii() else ""}
+    sure, maybe = str(v.get("sure") or "").strip().lower(), _txt(v.get("maybe"), 20)
+    if sure in INTENSITY:
+        out["sure"] = sure
+    if maybe and maybe != out["emotion"]:
+        out["maybe"] = maybe
     if not any(out.get(k) for k in ("emotion", "face", "body", "arc", "voice", "move")):
         return None
     return out
@@ -101,11 +106,29 @@ def clean(v) -> dict | None:
 
 def of(rec: dict) -> dict | None:
     """The shot's performance: the agent's review wins over the VLM (it is the later, checked pass)."""
-    for src in ("review", "vlm"):
-        got = clean((rec.get(src) or {}).get("performance"))
-        if got:
-            return got
-    return None
+    got = clean((rec.get("review") or {}).get("performance"))
+    if got:
+        return got
+    got = clean((rec.get("vlm") or {}).get("performance"))
+    seen = clean(rec.get("face_read"))  # a closer look at the face alone: better on the face, silent on the rest
+    if not seen:
+        return got
+    if not got:  # the shot's own reader saw no acting in it: a face alone does not overrule that
+        return None if rec.get("vlm") else seen
+    en = got["en"] if not (seen["face"] or seen["arc"]) else ""  # the English line described the earlier reading of the face
+    return {**got, **{k: seen[k] for k in ("emotion", "intensity", "face", "arc", "sure", "maybe") if seen.get(k)}, "en": en}
+
+
+def emotion_words(p: dict) -> str:
+    """The emotion with its strength, and how open it is: "害怕（中），也可能是惊讶，把握不大"."""
+    text = p.get("emotion") or ""
+    if p.get("intensity"):
+        text += T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]])
+    if text and p.get("maybe"):
+        text += T("，也可能是{m}", ", or {m}", m=p["maybe"])
+    if text and p.get("sure") == "low":
+        text += T("，把握不大", ", not sure")
+    return text
 
 
 def _strength() -> dict[str, str]:
@@ -198,9 +221,7 @@ def route_text(kind: str) -> str:
 
 def summary(p: dict) -> str:
     """One short reader line: "开心（轻）· 眼睛眯起，嘴角上扬"."""
-    head = p.get("emotion") or ""
-    if p.get("intensity"):
-        head += T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]])
+    head = emotion_words(p)
     return " · ".join(x for x in (head, p.get("face") or p.get("body")) if x)
 
 
@@ -222,7 +243,7 @@ def table(b: dict) -> tuple[list[list], list[str]]:
         p = of(r)
         if not p:
             continue
-        emo = (p.get("emotion") or "—") + (T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]]) if p.get("intensity") else "")
+        emo = emotion_words(p) if p.get("emotion") else "—" + (T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]]) if p.get("intensity") else "")
         if p.get("key"):
             emo += T(" ★看点", " ★key")
         moves = semi().join(x for x in [p.get("body") or ""] + [f"{a['t']:.1f}s {a['state']}" for a in p.get("arc") or []] if x)
