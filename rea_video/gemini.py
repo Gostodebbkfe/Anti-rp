@@ -263,7 +263,10 @@ HEARD = """
 class GeminiListener(GeminiClient):
     """Gemini as the reader that hears the whole video (REA_VLM_WHOLE_READER=gemini). In a long answer it may leave the
     lines out; writing down first what it heard keeps them. An answer that did not hear a clip with sound is asked for
-    once more, then refused, so it is neither used nor cached."""
+    once more, then refused, so it is neither used nor cached. A service that hangs gives way to the next reader."""
+
+    def __init__(self, *args, timeout: float = 240.0, **kwargs):
+        super().__init__(*args, timeout=timeout, **kwargs)
 
     def _cache_file(self, prompt: str, media: list[tuple[Path, str]], max_tokens: int) -> Path | None:
         return super()._cache_file(prompt + HEARD, media, max_tokens)
