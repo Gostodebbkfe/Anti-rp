@@ -91,7 +91,8 @@ class GeminiClient:
     media = "both"  # watches the clip with its sound and reads the key frames
 
     def __init__(self, model: str | None = None, key: str | None = None, timeout: float = 600.0,
-                 cache_dir: Path | None = None):
+                 cache_dir: Path | None = None, rate: bool = True):
+        self.rate = rate  # False: the clip is seen at the model's own frame rate
         self.key = key or api_key()
         if not self.key:
             raise GeminiError("GEMINI_API_KEY is not set")
@@ -136,7 +137,7 @@ class GeminiClient:
         if not self.cache_dir:
             return None
         h = hashlib.sha1(json.dumps({"prompt": prompt, "reader": "gemini", "model": self.model, "max_tokens": max_tokens,
-                                     "fps": CLIP_FPS}, ensure_ascii=False).encode())
+                                     "fps": CLIP_FPS if self.rate else None}, ensure_ascii=False).encode())
         for p, mime in media:
             h.update(mime.encode())
             h.update(hashlib.sha1(Path(p).read_bytes()).digest())
@@ -212,7 +213,7 @@ class GeminiClient:
                     info = self._upload(p, mime)
                     uploaded.append(info["name"])
                     part = {"fileData": {"mimeType": info.get("mimeType") or mime, "fileUri": info["uri"]}}
-                if mime.startswith("video/"):
+                if self.rate and mime.startswith("video/"):
                     fps = clip_fps(p)
                     if fps:
                         part["videoMetadata"] = {"fps": fps}
