@@ -64,6 +64,35 @@ frames, enquadramento e nome da câmera) e o **`LEIA-ME.txt`** repete estas inst
 5. Render: `Render → Render Animation` grava 68 planos de uma vez, trocando de câmera nos
    marcadores. Para testar rápido, use 25% de resolução e 16 samples.
 
+## Versão animada (o vídeo que se move)
+
+`viaduto_anim.blend` é o cenário com animação de verdade, e `../remake_animado.mp4`
+é o vídeo renderizado a partir dele (2:58, 360×640, 30 fps, com voz e legendas).
+
+O que se move:
+
+- **trânsito** — 14 carros do tabuleiro andam a 4–6 m/s, com ciclo próprio para não
+  teleportar dentro do plano; a avenida de baixo fica parada de propósito (é o mote do vídeo)
+- **construção progressiva** — pilares e travessas sobem do chão entre 0:20 e 0:29,
+  as vigas chegam içadas/deslizando entre 1:10 e 1:18, a laje desce em seguida, e
+  aparelhos de apoio, juntas, sarjetas e barreira entram depois (1:25 em diante)
+- **personagem** — respiração (3 cm a cada 2 s)
+- **guindaste** — balança o braço
+- **câmeras** — o push-in de cada plano foi ampliado ~3×, e os 14 planos que estavam
+  estáticos ganharam movimento próprio
+
+Como refazer:
+
+```bash
+blender -b viaduto_remake.blend -P dar_vida.py        # gera viaduto_anim.blend
+OUT_DIR=/tmp/frames blender -b viaduto_anim.blend -P render_animacao.py
+# 5345 frames a 360×640 · ~0,7 s/frame em 2 núcleos (~62 min)
+```
+
+O render foi feito com **2 amostras por pixel sem denoise** (para caber no tempo) e o
+grão foi tratado depois no ffmpeg (`atadenoise` + `hqdn3d`). Com GPU ou mais núcleos,
+vale subir para 16–32 amostras com denoise: o cenário já está pronto, muda só a qualidade.
+
 ## O vídeo que saiu deste cenário
 
 `../remake_3d.mp4` (2:58, 1080×1920) é a refazenda montada a partir do arquivo:

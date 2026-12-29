@@ -16,7 +16,13 @@ cartela escrita, sem voz; a narração começa no aterro.
 | 2:14,2 | Por isso o viaduto é um pouco mais alto no meio: a água escorre para as beiradas, entra nos caninhos, desce pelos tubos e vai embora na rede de drenagem. A pista fica seca mesmo na chuva. |
 | 2:34,2 | E na borda, a barreira New Jersey: a face inclinada faz o carro subir e voltar pra pista, em vez de atravessar. É concreto protendido, aparelho de apoio, junta, laje de transição e drenagem. Você acabou de construir um viaduto. |
 
-## Como o vídeo foi montado
+## Duas versões do mesmo roteiro
+
+- `remake_3d.mp4` — **animatic**: 68 stills com push-in no ffmpeg (rápido de gerar, sem animação de cena)
+- `remake_animado.mp4` — **animado de verdade**: 5.345 frames renderizados do `blender/viaduto_anim.blend`,
+  com trânsito, construção progressiva, personagem e câmeras em movimento
+
+## Como o animatic foi montado
 
 1. **68 stills**: um por plano, renderizado no `.blend` com a câmera daquele plano,
    no frame do meio (Cycles, 540×960, 16 amostras, denoise).
