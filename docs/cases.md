@@ -96,10 +96,12 @@
 
 2:58 · 68 planos · média de 2,6 s por plano · 22,6 cortes/min
 
-▶ [YouTube Shorts](https://www.youtube.com/shorts/3Q7cogunMho) · [Relatório em português](cases/viaduct/report.md) · [Relatório completo (EN)](cases/viaduct/report_en.md) · [Storyboard](cases/viaduct/storyboard.jpg)
+▶ [YouTube Shorts](https://www.youtube.com/shorts/3Q7cogunMho) · [Relatório em português](cases/viaduct/report.md) · [Relatório completo (EN)](cases/viaduct/report_en.md) · [Storyboard](cases/viaduct/storyboard.jpg) · [Cenário Blender](cases/viaduct/blender/README.md)
 
 Como foi feito: render 3D low-poly em 100% dos 68 planos (geometria rígida, materiais foscam, luz constante — sem IA generativa e sem filmagem real). A embalagem é o que dá a identidade: legendas queimadas **palavra por palavra** em caixa alta, 9 cartelas grandes de conceito (CONCRETO PROTENDIDO, APARELHO DE APOIO, JUNTA DE DILATAÇÃO, LAJE DE TRANSIÇÃO, REDE DE DRENAGEM, BARREIRA NEW JERSEY…), 261 rótulos colados nos componentes e 48 efeitos pontuais (ding/pop/whoosh) entrando junto com cada rótulo. Voz de TTS, sem trilha contínua.
 
 Estrutura: 8 ciclos de problema → solução ingênua → defeito → correção de engenharia. O vídeo desacelera só nos explicadores (8 s para a analogia da fileira de livros, a protensão, o calor/frio e o recalque) e usa planos de 0,1–0,5 s como pontuação. Termina em "VOCÊ CONSTRUIU UM VIADUTO" e no pedido de comentar "viaduto".
+
+Cenário pronto: `cases/viaduct/blender/viaduto_remake.blend` — viaduto, cidade e personagem low-poly com 68 câmeras amarradas nos marcadores da timeline (o arquivo abre em Blender 4.2+ e é gerado por `build_viaduto.py`).
 
 Como refazer: a rota fiel é código 3D (Blender, kit de modelos construído uma vez e reaproveitado nos 68 planos) com a embalagem reaplicada a partir de `packaging/subtitles.srt` e `packaging/overlays.ass`. A rota rápida é IA generativa em 25 grupos de planos, aceitando deformação do personagem entre planos — defeito que o original não tem.

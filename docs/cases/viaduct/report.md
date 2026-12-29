@@ -169,6 +169,10 @@ Copie o **método e o ritmo**, não as imagens: 8 ciclos problema→correção, 
 
 ### Rota A — 3D de verdade (recomendada para este vídeo)
 
+> **Já está montado:** [`blender/viaduto_remake.blend`](blender/README.md) traz o cenário low-poly
+> (viaduto, cidade, personagem), os 68 marcadores com as câmeras amarradas e a duração exata de
+> cada plano. Abra no Blender 4.2+ e dê play.
+
 É o que o original faz, e é o que garante que o personagem e o viaduto fiquem idênticos em 68 planos. Um projeto Blender com:
 
 1. **Kit de modelos** usados uma vez e reaproveitados: quarteirão, avenida, viaduto (pilar/viga/laje parametrizáveis), guindaste, caminhão, carro verde, personagem (rig simples: braços, perna, cabeça, expressões "normal" e "olho em X"), cartelas 3D.
