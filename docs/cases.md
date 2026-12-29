@@ -96,7 +96,7 @@
 
 2:58 · 68 planos · média de 2,6 s por plano · 22,6 cortes/min
 
-▶ [YouTube Shorts](https://www.youtube.com/shorts/3Q7cogunMho) · [Relatório em português](cases/viaduct/report.md) · [Relatório completo (EN)](cases/viaduct/report_en.md) · [Storyboard](cases/viaduct/storyboard.jpg) · [Cenário Blender](cases/viaduct/blender/README.md)
+▶ [YouTube Shorts](https://www.youtube.com/shorts/3Q7cogunMho) · [Relatório em português](cases/viaduct/report.md) · [Relatório completo (EN)](cases/viaduct/report_en.md) · [Storyboard](cases/viaduct/storyboard.jpg) · [Cenário Blender](cases/viaduct/blender/README.md) · [Vídeo refeito em 3D](cases/viaduct/remake_3d.mp4)
 
 Como foi feito: render 3D low-poly em 100% dos 68 planos (geometria rígida, materiais foscam, luz constante — sem IA generativa e sem filmagem real). A embalagem é o que dá a identidade: legendas queimadas **palavra por palavra** em caixa alta, 9 cartelas grandes de conceito (CONCRETO PROTENDIDO, APARELHO DE APOIO, JUNTA DE DILATAÇÃO, LAJE DE TRANSIÇÃO, REDE DE DRENAGEM, BARREIRA NEW JERSEY…), 261 rótulos colados nos componentes e 48 efeitos pontuais (ding/pop/whoosh) entrando junto com cada rótulo. Voz de TTS, sem trilha contínua.
 

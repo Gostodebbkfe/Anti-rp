@@ -64,6 +64,18 @@ frames, enquadramento e nome da câmera) e o **`LEIA-ME.txt`** repete estas inst
 5. Render: `Render → Render Animation` grava 68 planos de uma vez, trocando de câmera nos
    marcadores. Para testar rápido, use 25% de resolução e 16 samples.
 
+## O vídeo que saiu deste cenário
+
+`../remake_3d.mp4` (2:58, 1080×1920) é a refazenda montada a partir do arquivo:
+os 68 planos viram 68 stills renderizados no Blender (Cycles), cada um com um
+push-in suave no ffmpeg, cortados nos mesmos tempos medidos do original, com
+legendas em português queimadas e narração. A narração é sintética (voz ElevenLabs
+escolhida no projeto); o texto de cada bloco está em `../narracao.md`.
+
+Abrir este vídeo e o original lado a lado é a melhor forma de ver o que o
+`.blend` já resolve (enquadramento, ordem, duração) e o que ainda é esboço
+(materiais, animação dos objetos, riqueza dos modelos).
+
 ## O que ainda falta (de propósito)
 
 - **Narração e legendas** não estão no arquivo: a voz é TTS/voz própria e o texto entra na edição.

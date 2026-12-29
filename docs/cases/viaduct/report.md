@@ -169,6 +169,9 @@ Copie o **método e o ritmo**, não as imagens: 8 ciclos problema→correção, 
 
 ### Rota A — 3D de verdade (recomendada para este vídeo)
 
+> **Já está montado:** [`remake_3d.mp4`](remake_3d.mp4) é a refazenda em vídeo
+> (2:58, 1080×1920, legendas e narração), gerada a partir do cenário abaixo.
+>
 > **Já está montado:** [`blender/viaduto_remake.blend`](blender/README.md) traz o cenário low-poly
 > (viaduto, cidade, personagem), os 68 marcadores com as câmeras amarradas e a duração exata de
 > cada plano. Abra no Blender 4.2+ e dê play.
