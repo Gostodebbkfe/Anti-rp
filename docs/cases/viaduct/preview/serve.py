@@ -77,13 +77,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
-        self.send_header("Cache-Control", "no-store")
+        if ctype.startswith("text/html"):
+            self.send_header("Cache-Control", "no-store, must-revalidate")
+        else:
+            self.send_header("Cache-Control", "public, max-age=60")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
+        self.send_header("Last-Modified", self.date_time_string(os.path.getmtime(fs)))
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
         if head:
             return
 
+        sent = 0
         with open(fs, "rb") as f:
             f.seek(start)
             left = end - start + 1
@@ -94,8 +101,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 try:
                     self.wfile.write(chunk)
                 except (BrokenPipeError, ConnectionResetError):
+                    sys.stderr.write("  cliente desconectou em %d/%d bytes\n" % (sent, end - start + 1))
                     return
                 left -= len(chunk)
+                sent += len(chunk)
+        if status == 206:
+            sys.stderr.write("  enviado %d bytes (%d-%d)\n" % (sent, start, end))
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
